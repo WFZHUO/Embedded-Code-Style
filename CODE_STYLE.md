@@ -1,13 +1,13 @@
-# 27赛季设备库代码编写规范
+# 嵌入式 C/C++ 代码编写规范
 
-> 本规范以 `dvc_motor_dji.h/.cpp` 当前风格为基准。后续新增 Device 层设备库、驱动适配库、控制型设备类，优先按本文档执行。
+> 本规范以 `dvc_motor_dji.h/.cpp` 和 `ita_robot.h/.cpp` 的统一风格为基准。后续新增设备库、驱动适配库、控制类和交互逻辑，优先按本文档执行。
 > 目标不是写成“最复杂的规范”，而是让所有库看起来像同一个人、同一个赛季、同一个工程写出来的。
 
 ---
 
 ## 0. 总原则
 
-1. **风格统一优先**：后续新增库优先模仿 `dvc_motor_dji` 的文件结构、命名、注释和函数组织方式。
+1. **风格统一优先**：后续新增代码优先模仿 `dvc_motor_dji` 和 `ita_robot` 的文件结构、命名、注释和函数组织方式。
 2. **接口清楚，内部稳定**：`.h` 文件放对外类型、类声明、函数声明和简单 `inline`；`.cpp` 文件放具体实现。
 3. **注释说明职责和意图**：注释用中文，解释“这个变量/函数承担什么职责”，不写大段学习笔记。
 4. **Device 层只做设备层的事**：Device 层可以解析协议、维护设备状态、做离线检测和基础控制接口；不要写整车业务状态机。
@@ -24,10 +24,10 @@
 ```cpp
 /**
  * @file dvc_xxx.h
- * @author WangFonzhuo
+ * @author WangFangzhuo
  * @brief XXX的配置与操作
  * @version 1.0
- * @date 2026-xx-xx 27赛季
+ * @date 2026-xx-xx
  */
 
 #ifndef DVC_XXX_H
@@ -45,7 +45,7 @@
 
 /* Exported function definitions ---------------------------------------------*/
 
-#endif
+#endif /* DVC_XXX_H */
 
 /*----------------------------------------------------------------------------*/
 ```
@@ -58,6 +58,8 @@
 4. `Exported function prototypes` 放普通对外函数声明。
 5. `Exported function definitions` 只放 `inline` getter/setter 或必须在头文件实现的小函数。
 6. 不需要 C 调用的 C++ 头文件，不加 `extern "C"`。
+7. 简单 Getter/Setter 在类内声明为 `inline`，具体定义集中放在 `Exported function definitions` 区。
+8. 头文件结尾写成 `#endif /* 宏名 */`，明确对应的头文件保护宏。
 
 ---
 
@@ -68,10 +70,10 @@
 ```cpp
 /**
  * @file dvc_xxx.cpp
- * @author WangFonzhuo
+ * @author WangFangzhuo
  * @brief XXX的配置与操作
  * @version 1.0
- * @date 2026-xx-xx 27赛季
+ * @date 2026-xx-xx
  */
 
 /* Includes ------------------------------------------------------------------*/
@@ -98,6 +100,7 @@
 3. 全局缓存、全局管理对象放在 `Variables` 区。
 4. `static` 私有函数原型放在 `Function prototypes` 区。
 5. 所有函数定义放在 `Function definitions` 区。
+6. 全局对象在含义不够直观时，使用简短的 `//` 注释说明职责。
 
 ---
 
@@ -337,9 +340,10 @@ inline void Set_Control_Method(Enum_Motor_DJI_Control_Method __Control_Method);
 1. Getter 使用 `Get_` 前缀。
 2. Setter 使用 `Set_` 前缀。
 3. Getter 必须加 `const`，除非函数确实会改变对象状态。
-4. Getter/Setter 简单函数在头文件底部实现为 `inline`。
+4. 只做成员读取、参数校验或成员赋值的简单 Getter/Setter，必须在头文件底部实现为 `inline`。
 5. 参数使用 `__` 前缀，避免和成员变量重名。
 6. Getter 返回值保持当前库风格：`return (Value);`。
+7. 只有包含通信、状态切换、复杂计算或其他明显业务逻辑的 Setter，才放在 `.cpp` 中实现。
 
 示例：
 
@@ -447,19 +451,20 @@ const float THEORETICAL_OUTPUT_CURRENT_MAX = 16384.0f;
 ```cpp
 /**
  * @file dvc_motor_dji.cpp
- * @author WangFonzhuo
+ * @author WangFangzhuo
  * @brief DJI电机的配置与操作
  * @version 1.0
- * @date 2026-05-22 27赛季
+ * @date 2026-05-22
  */
 ```
 
 规则：
 
 1. `@file` 和文件名一致。
-2. `@brief` 写该库职责。
-3. `@date` 可以保留多行历史日期，但新文件至少写 27 赛季日期。
-4. 文件头不写大段说明。
+2. `@author` 统一写 `WangFangzhuo`。
+3. `@brief` 写该库职责。
+4. `@date` 使用 `YYYY-MM-DD` 格式，不在日期后附加赛季等额外文字。
+5. 文件头只保留文件基本信息，不使用 `@note` 展开当前功能、操作映射或临时版本说明。
 
 ---
 
@@ -497,9 +502,10 @@ class Class_Motor_DJI_C620
 规则：
 
 1. 类型声明必须写 `@brief`。
-2. 成员变量不用每个都写 Doxygen。
-3. 成员变量分组用 `//` 注释。
-4. 枚举项含义清楚时不逐项注释。
+2. 类注释保持简洁，不在类级 `@note` 中罗列按键映射、状态切换等具体操作流程。
+3. 成员变量不用每个都写 Doxygen。
+4. 成员变量分组用 `//` 注释。
+5. 枚举项含义清楚时不逐项注释。
 
 ---
 
@@ -544,11 +550,12 @@ static float power_calculate(const Struct_Motor_DJI_Power_Model *Power_Model, fl
 
 规则：
 
-1. 函数声明和函数定义都可以写注释，定义处必须写完整。
+1. 对外函数声明必须写完整 Doxygen 注释；普通函数定义处也必须写完整。
 2. 有参数写 `@param`。
 3. 有返回值写 `@return`。
 4. 简单回调如果只有一个参数，可以保持紧凑格式。
 5. 不要在 `@brief` 里写太长，复杂解释放函数内部关键位置。
+6. `inline` Getter/Setter 的声明和头文件底部定义都写注释，便于分别阅读接口与实现。
 
 ---
 
@@ -710,6 +717,55 @@ protected:
 
 ---
 
+### 9.2 `Class_Robot` 简单 Setter 组织示例
+
+只做参数范围检查和成员赋值的 Setter 属于简单函数，不应留在 `.cpp` 中。
+
+不推荐：
+
+```cpp
+// ita_robot.h
+void Set_Chassis_Max_Velocity_X(float __Max_Velocity_X);
+void Set_Chassis_Max_Omega(float __Max_Omega);
+void Set_DR16_Dead_Zone(float __Dead_Zone);
+
+// ita_robot.cpp
+void Class_Robot::Set_DR16_Dead_Zone(float __Dead_Zone)
+{
+    if (__Dead_Zone >= 0.0f && __Dead_Zone < 1.0f)
+    {
+        DR16_Dead_Zone = __Dead_Zone;
+    }
+}
+```
+
+推荐在类内声明为 `inline`，并在头文件底部集中定义：
+
+```cpp
+// ita_robot.h 类声明
+inline void Set_Chassis_Max_Velocity_X(float __Max_Velocity_X);
+inline void Set_Chassis_Max_Omega(float __Max_Omega);
+inline void Set_DR16_Dead_Zone(float __Dead_Zone);
+
+// ita_robot.h Exported function definitions 区
+/**
+ * @brief 设置DR16摇杆死区
+ *
+ * @param __Dead_Zone DR16摇杆死区
+ */
+inline void Class_Robot::Set_DR16_Dead_Zone(float __Dead_Zone)
+{
+    if (__Dead_Zone >= 0.0f && __Dead_Zone < 1.0f)
+    {
+        DR16_Dead_Zone = __Dead_Zone;
+    }
+}
+```
+
+这样 `.cpp` 只保留初始化、状态切换、周期回调和数据处理等非简单逻辑。
+
+---
+
 ## 10. 代码格式规范
 
 ### 10.1 缩进与大括号
@@ -783,13 +839,48 @@ float Class_Robot::Apply_Dead_Zone(float Input)
 }
 ```
 
+`Class_Robot::TIM_1ms_Control_PeriodElapsedCallback()` 中的简单判断、目标计算和函数调用也遵循同一原则。
+
+不推荐：
+
+```cpp
+const bool dr16_online =
+    (DR16->Get_DR16_Status() ==
+     DR16_Status_ENABLE);
+
+if (!dr16_online ||
+    !chassis_enable_request)
+{
+    Disable_Chassis();
+}
+
+Chassis->Set_Target_Velocity_X(
+    target_velocity_x);
+```
+
+推荐：
+
+```cpp
+const bool dr16_online = (DR16->Get_DR16_Status() == DR16_Status_ENABLE);
+
+if (!dr16_online || !chassis_enable_request)
+{
+    Disable_Chassis();
+}
+
+const float target_velocity_x = Apply_Dead_Zone(DR16->Get_Left_Y()) * Chassis_Max_Velocity_X * ROBOT_CHASSIS_VELOCITY_X_SIGN;
+
+Chassis->Set_Target_Velocity_X(target_velocity_x);
+```
+
 规则：
 
 1. 一次函数调用、一次赋值、一个简单计算表达式或简单三目运算，在长度适中且可读时写在同一行。
 2. 不要仅因为存在多个参数、运算符或三目运算符，就机械地拆成多行。
-3. 只有当单行代码非常长、明显影响阅读，或表达式结构较复杂时，才考虑分行。
-4. 分行时按参数或逻辑层级组织，避免把变量名、赋值号和简单函数调用无意义地拆开。
-5. 同一函数内保持一致，形式相近的语句采用相近的换行方式。
+3. 不设置机械的列数上限；语句稍长但结构仍然直观时，可以保持单行。
+4. 只有当单行确实非常长、明显影响阅读，或表达式结构较复杂时，才考虑分行。
+5. 分行时按参数或逻辑层级组织，避免把变量名、赋值号和简单函数调用无意义地拆开。
+6. 同一函数内保持一致，形式相近的语句采用相近的换行方式。
 
 ---
 
@@ -1221,18 +1312,19 @@ Task 层不要把设备协议解析代码复制出来。
 
 ## 16. 提交前检查清单
 
-新增设备库提交前检查：
+新增或修改代码提交前检查：
 
 ```text
-[ ] 文件头注释完整
+[ ] 文件头注释完整，author 使用 WangFangzhuo，date 使用 YYYY-MM-DD
 [ ] h/cpp 区块标题完整
+[ ] 头文件保护宏与 #endif 注释一致
 [ ] 文件名符合层级命名
 [ ] enum / struct / class 命名统一
 [ ] public 接口顺序统一
 [ ] protected 成员顺序统一
 [ ] Getter 全部 const
 [ ] Setter 参数使用 __ 前缀
-[ ] inline 函数集中放在 h 文件底部
+[ ] 简单 Getter / Setter 已声明为 inline，并集中放在 h 文件底部
 [ ] cpp 中函数定义有 Doxygen 注释
 [ ] 外部指针有 nullptr 保护
 [ ] 外设实例有非法分支 return
@@ -1253,10 +1345,10 @@ Task 层不要把设备协议解析代码复制出来。
 ```cpp
 /**
  * @file dvc_xxx.h
- * @author WangFonzhuo
+ * @author WangFangzhuo
  * @brief XXX的配置与操作
  * @version 1.0
- * @date 2026-xx-xx 27赛季
+ * @date 2026-xx-xx
  */
 
 #ifndef DVC_XXX_H
@@ -1290,8 +1382,17 @@ public:
 
     /**
      * @brief 获取设备状态
+     *
+     * @return Enum_XXX_Status 设备状态
      */
     inline Enum_XXX_Status Get_Status() const;
+
+    /**
+     * @brief 设置目标值
+     *
+     * @param __Target 目标值
+     */
+    inline void Set_Target(float __Target);
 
     /**
      * @brief CAN通信接收回调函数
@@ -1307,6 +1408,9 @@ public:
 protected:
     // 设备状态
     Enum_XXX_Status Status = XXX_Status_DISABLE;
+
+    // 控制目标
+    float Target = 0.0f;
 
     // 数据处理过程
     void Data_Process(uint8_t *Rx_Data_Buffer);
@@ -1328,7 +1432,17 @@ inline Enum_XXX_Status Class_XXX::Get_Status() const
     return (Status);
 }
 
-#endif
+/**
+ * @brief 设置目标值
+ *
+ * @param __Target 目标值
+ */
+inline void Class_XXX::Set_Target(float __Target)
+{
+    Target = __Target;
+}
+
+#endif /* DVC_XXX_H */
 
 /*----------------------------------------------------------------------------*/
 ```
@@ -1340,10 +1454,10 @@ inline Enum_XXX_Status Class_XXX::Get_Status() const
 ```cpp
 /**
  * @file dvc_xxx.cpp
- * @author WangFonzhuo
+ * @author WangFangzhuo
  * @brief XXX的配置与操作
  * @version 1.0
- * @date 2026-xx-xx 27赛季
+ * @date 2026-xx-xx
  */
 
 /* Includes ------------------------------------------------------------------*/
